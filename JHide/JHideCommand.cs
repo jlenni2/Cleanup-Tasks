@@ -101,6 +101,12 @@ namespace JHide
             {
                 ed.WriteMessage($"\nJHIDE failed: {ex.ErrorStatus} - {ex.Message}");
             }
+            // EDU: catch blocks are tried top to bottom, so the specific AutoCAD type goes first and
+            // System.Exception (the base of every .NET exception) catches anything else, e.g. a bad cast.
+            catch (System.Exception ex)
+            {
+                ed.WriteMessage($"\nJHIDE failed: {ex.GetType().Name} - {ex.Message}");
+            }
         }
 
         // ---------------------------------------------------------------- Types

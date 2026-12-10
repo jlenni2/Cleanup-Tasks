@@ -1,40 +1,39 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <!-- Reference layout copied from FeatureLinkV4, which is known to build and load on Jade's Civil 3D 2025. -->
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
+    <!-- Lets the project build on a non-Windows machine too (used for compile checks); no effect on Windows. -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <OutputType>Library</OutputType>
-    <AssemblyName>JHide</AssemblyName>
-    <RootNamespace>JHide</RootNamespace>
     <PlatformTarget>x64</PlatformTarget>
     <Nullable>enable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
-    <!-- Change if Civil 3D is installed somewhere else. -->
-    <AcadDir>C:\Program Files\Autodesk\AutoCAD 2025</AcadDir>
+    <AssemblyName>JHide</AssemblyName>
+    <RootNamespace>JHide</RootNamespace>
+    <Version>1.0.0</Version>
+    <!-- Debug symbols inside the DLL, and no .deps.json: one file to NETLOAD. -->
+    <DebugType>embedded</DebugType>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+    <!-- Change if Civil 3D is installed somewhere else, or pass -p:Civil3DInstallDir=... to dotnet build. -->
+    <Civil3DInstallDir Condition="'$(Civil3DInstallDir)' == ''">C:\Program Files\Autodesk\AutoCAD 2025</Civil3DInstallDir>
   </PropertyGroup>
 
-  <!-- Private=false: don't copy Autodesk DLLs to the output; AutoCAD already has them loaded.
-       If FeatureLinkV4's reference block differs from this, use FeatureLinkV4's: it's known to build. -->
+  <!-- Private=false: don't copy Autodesk DLLs to the output; AutoCAD already has them loaded. -->
   <ItemGroup>
-    <Reference Include="accoremgd">
-      <HintPath>$(AcadDir)\accoremgd.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="acdbmgd">
-      <HintPath>$(AcadDir)\acdbmgd.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="acmgd">
-      <HintPath>$(AcadDir)\acmgd.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="AecBaseMgd">
-      <HintPath>$(AcadDir)\ACA\AecBaseMgd.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="AeccDbMgd">
-      <HintPath>$(AcadDir)\C3D\AeccDbMgd.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
+    <!-- AcMgd/AcCoreMgd are built against the Windows desktop libraries (WindowsBase, System.Drawing).
+         JHide has no UI of its own, so this brings in just that framework instead of UseWPF. -->
+    <FrameworkReference Include="Microsoft.WindowsDesktop.App" />
+    <Reference Include="AcCoreMgd" HintPath="$(Civil3DInstallDir)/AcCoreMgd.dll" Private="false" />
+    <Reference Include="AcDbMgd" HintPath="$(Civil3DInstallDir)/AcDbMgd.dll" Private="false" />
+    <Reference Include="AcMgd" HintPath="$(Civil3DInstallDir)/AcMgd.dll" Private="false" />
+    <Reference Include="AecBaseMgd" HintPath="$(Civil3DInstallDir)/ACA/AecBaseMgd.dll" Private="false" />
+    <Reference Include="AeccDbMgd" HintPath="$(Civil3DInstallDir)/C3D/AeccDbMgd.dll" Private="false" />
   </ItemGroup>
+
+  <!-- Fails the build with a clear message if a reference path is wrong, instead of a pile of "type not found" errors. -->
+  <Target Name="CheckCivil3DReferences" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="'%(Reference.HintPath)' != '' And !Exists('%(Reference.HintPath)')" Text="Autodesk reference missing: %(Reference.HintPath). Set Civil3DInstallDir to the matching Civil 3D 2025 installation root." />
+  </Target>
 
 </Project>

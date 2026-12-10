@@ -3,7 +3,7 @@
 Hides cluttered topo objects by moving them to a frozen copy of their layer (`<layer>-HIDE`).
 Built for dense areas where only a few points or labels need to show on the plot.
 
-**Status:** v1 draft, not yet built or tested in Civil 3D.
+**Status:** v1. Compiles cleanly against the official Autodesk 2025 reference assemblies (AutoCAD.NET 25.0.2, Civil3D.NET 13.7.1175). Not yet tested in Civil 3D.
 
 ## Requirements
 - Civil 3D 2025 on the .NET 10 update line (Civil 3D 2025.2.7 or later)
@@ -14,7 +14,9 @@ Built for dense areas where only a few points or labels need to show on the plot
 2. In Civil 3D, run `NETLOAD` and pick `bin\Release\net10.0-windows\JHide.dll`.
 3. Run `JHIDE`.
 
-If the Autodesk references don't resolve, check `AcadDir` in `JHide.csproj`, or copy the reference block from a project that already builds.
+The project references the Autodesk DLLs from `C:\Program Files\Autodesk\AutoCAD 2025` (same layout as FeatureLinkV4).
+If Civil 3D is installed elsewhere, change `Civil3DInstallDir` in `JHide.csproj` or build with
+`dotnet build -c Release -p:Civil3DInstallDir="D:\path\to\AutoCAD 2025"`. A wrong path stops the build with a message naming the missing DLL.
 
 ## Usage
 `JHIDE [Hide/Unhide/Count/Types] <Hide>`
@@ -34,8 +36,8 @@ Point labels hide with their point; they can't be moved separately.
 - A `-HIDE` layer that is the current layer isn't frozen (warning printed)
 
 ## Unverified details
-- The DXF name `AECC_COGO_POINT` used in the selection filter.
-- Whether `ACA\AecBaseMgd.dll` is needed as a reference.
+- `AECC_COGO_POINT` is the COGO point's DXF name (confirmed on the Autodesk forum), but using it in a
+  `DxfCode.Start` selection filter is untested. If Hide won't select points, check this first.
 
 ## Test checklist
 - [ ] Hide points from two source layers: `-HIDE` layers created with matching properties and frozen
