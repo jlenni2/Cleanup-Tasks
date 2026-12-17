@@ -297,7 +297,7 @@ namespace JHide
             List<HiddenItem> items;
             using (Transaction tr = db.TransactionManager.StartTransaction())
             {
-                items = FindHidden(db, tr);
+                items = FindHidden(ed, tr);
                 tr.Commit();
             }
             if (items.Count == 0)
@@ -441,7 +441,7 @@ namespace JHide
             List<HiddenItem> items;
             using (Transaction tr = db.TransactionManager.StartTransaction())
             {
-                items = FindHidden(db, tr);
+                items = FindHidden(ed, tr);
                 tr.Commit();
             }
 
@@ -460,27 +460,28 @@ namespace JHide
         // ---------------------------------------------------------------- Helpers
 
         // Finds every object carrying JHIDE XData, in model space and all paper space layouts.
-        private static List<HiddenItem> FindHidden(Database db, Transaction tr)
+        private static List<HiddenItem> FindHidden(Editor ed, Transaction tr)
         {
             var result = new List<HiddenItem>();
-            var blockTable = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
 
-            foreach (ObjectId btrId in blockTable)
+            // EDU: SelectAll is the .NET version of (ssget "X"): it searches the whole drawing,
+            // including objects on frozen or off layers, which is exactly where hidden objects sit.
+            // The filter runs inside AutoCAD, so only tagged objects come back and we open just those,
+            // instead of opening every object in every layout to check its XData.
+            var filter = new SelectionFilter(new[]
             {
-                var btr = (BlockTableRecord)tr.GetObject(btrId, OpenMode.ForRead);
-                // EDU: Model space and each paper space layout are block table records with IsLayout = true.
-                // Skipping regular block definitions means we only look at objects placed in the drawing.
-                if (!btr.IsLayout) continue;
+                new TypedValue((int)DxfCode.ExtendedDataRegAppName, AppName)
+            });
+            PromptSelectionResult psr = ed.SelectAll(filter);
 
-                foreach (ObjectId id in btr)
-                {
-                    var ent = (Entity)tr.GetObject(id, OpenMode.ForRead);
-                    // EDU: ResultBuffer holds unmanaged memory, so it implements IDisposable;
-                    // "using" frees it as soon as we're done instead of waiting for the garbage collector.
-                    using ResultBuffer? rb = ent.GetXDataForApplication(AppName);
-                    if (rb == null) continue;
-                    result.Add(new HiddenItem(id, ent.LayerId, ent.Layer, Categorize(ent)));
-                }
+            // EDU: When nothing matches, SelectAll reports Error rather than OK with an empty set,
+            // so any status other than OK means "no hidden objects" here.
+            if (psr.Status != PromptStatus.OK) return result;
+
+            foreach (ObjectId id in psr.Value.GetObjectIds())
+            {
+                var ent = (Entity)tr.GetObject(id, OpenMode.ForRead);
+                result.Add(new HiddenItem(id, ent.LayerId, ent.Layer, Categorize(ent)));
             }
             return result;
         }
