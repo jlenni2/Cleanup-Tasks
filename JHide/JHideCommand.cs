@@ -244,15 +244,11 @@ namespace JHide
             // Throws if the name is invalid (e.g. over 255 characters).
             SymbolUtilityServices.ValidateSymbolName(hideName, false);
 
-            var hide = new LayerTableRecord
-            {
-                Name = hideName,
-                Color = src.Color,
-                LinetypeObjectId = src.LinetypeObjectId,
-                LineWeight = src.LineWeight,
-                Transparency = src.Transparency,
-                IsPlottable = src.IsPlottable
-            };
+            // EDU: Only the name is set before the layer joins the drawing. Some layer properties
+            // (transparency, description) are stored as XData, and XData needs a database, so setting
+            // them on a layer that isn't in the drawing yet throws eNoDatabase. Copying everything
+            // after Add() avoids that whole class of error.
+            var hide = new LayerTableRecord { Name = hideName };
 
             // EDU: GetObject opened the table read-only. Calling UpgradeOpen on something already open
             // for write throws, so check IsWriteEnabled first.
@@ -261,8 +257,12 @@ namespace JHide
             // EDU: New objects must be registered with the transaction, or they aren't committed/undone with it.
             tr.AddNewlyCreatedDBObject(hide, true);
 
-            // EDU: These two are set after the layer is in the drawing. Description is stored as XData
-            // and the plot style name lives in a drawing dictionary, so both need a database-resident layer.
+            // Now that the layer is in the drawing, copy the source layer's properties.
+            hide.Color = src.Color;
+            hide.LinetypeObjectId = src.LinetypeObjectId;
+            hide.LineWeight = src.LineWeight;
+            hide.Transparency = src.Transparency;
+            hide.IsPlottable = src.IsPlottable;
             hide.Description = src.Description;
             try
             {
