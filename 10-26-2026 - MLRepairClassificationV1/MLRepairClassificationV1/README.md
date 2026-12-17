@@ -96,6 +96,18 @@ The project references `AcCoreMgd.dll`, `AcDbMgd.dll`, and `AcMgd.dll` with
 `Private=false`; Autodesk assemblies are not copied into the output.
 If a reference path is wrong, the build stops with a message naming the missing file.
 
+## Testing status
+
+The .NET 10 / 2025+2027 build setup compiles cleanly (0 errors, 0 warnings)
+against Autodesk's official reference packages (`AutoCAD.NET` 25.0.2 for 2025,
+26.0.0 for 2027). It has **not** yet been tested in a real install.
+
+- [ ] Build on Windows with `.\build.ps1` (2025)
+- [ ] NETLOAD the 2025 DLL in patched Civil 3D 2025 and run `MLREPAIRCLASSIFY`
+- [ ] Build with `.\build.ps1 -AcadVersion 2027` (needs Civil 3D 2027 installed; no access yet)
+- [ ] NETLOAD the 2027 DLL in Civil 3D 2027 and run `MLREPAIRCLASSIFY`
+- [ ] Optional: try the 2025 DLL in Civil 3D 2026 (same R25 series, expected to load)
+
 ## Load and test
 
 1. Build the project.
