@@ -1,7 +1,17 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <!-- One project, one source tree, two builds: run it once per AutoCAD/Civil 3D version.
+       dotnet build -p:AcadVersion=2025   (default)
+       dotnet build -p:AcadVersion=2027
+       build.ps1 wraps these commands. -->
+
   <PropertyGroup>
-    <TargetFramework>net8.0-windows</TargetFramework>
+    <!-- EDU: The target framework is the .NET runtime the DLL is compiled for. Civil 3D 2027 and
+         patched 2025 (2025.2.7+) run on .NET 10, so a net10 DLL loads in both. A net8 DLL is what
+         unpatched 2025 needed. -->
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <!-- Lets the project compile on a non-Windows machine (used for cloud compile checks); no effect on Windows. -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
@@ -10,22 +20,39 @@
     <RootNamespace>MLRepairClassificationV1</RootNamespace>
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
-    <AutoCADManagedDir Condition="'$(AutoCADManagedDir)' == ''">C:\Program Files\Autodesk\AutoCAD 2025</AutoCADManagedDir>
+    <!-- Debug symbols inside the DLL, and no .deps.json: one file to NETLOAD. -->
+    <DebugType>embedded</DebugType>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+
+    <!-- EDU: MSBuild properties work like variables. Condition="'$(X)' == ''" means "only set a default
+         if nobody passed one in", so -p:AcadVersion=2027 on the command line wins over this line. -->
+    <AcadVersion Condition="'$(AcadVersion)' == ''">2025</AcadVersion>
+    <AutoCADManagedDir Condition="'$(AutoCADManagedDir)' == ''">C:\Program Files\Autodesk\AutoCAD $(AcadVersion)</AutoCADManagedDir>
+
+    <!-- EDU: A 2025 build will not load in 2027 (new major release R26.0, not binary compatible), so each
+         version gets its own output and intermediate folders. Otherwise one build would overwrite the other.
+         Result: bin\Release\2025\MLRepairClassificationV1.dll and bin\Release\2027\MLRepairClassificationV1.dll -->
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <OutputPath>bin\$(Configuration)\$(AcadVersion)\</OutputPath>
+    <IntermediateOutputPath>obj\$(Configuration)\$(AcadVersion)\</IntermediateOutputPath>
   </PropertyGroup>
 
   <ItemGroup>
-    <Reference Include="AcCoreMgd">
-      <HintPath>$(AutoCADManagedDir)\AcCoreMgd.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="AcDbMgd">
-      <HintPath>$(AutoCADManagedDir)\AcDbMgd.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="AcMgd">
-      <HintPath>$(AutoCADManagedDir)\AcMgd.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
+    <!-- AcMgd/AcCoreMgd are built against the Windows desktop libraries (WindowsBase, System.Drawing).
+         This plug-in has no UI of its own, so this brings in just that framework instead of UseWPF. -->
+    <FrameworkReference Include="Microsoft.WindowsDesktop.App" />
+
+    <!-- EDU: Private=false means "don't copy this DLL to the output folder". AutoCAD already has its own
+         copies loaded; shipping a second copy causes version conflicts. -->
+    <Reference Include="AcCoreMgd" HintPath="$(AutoCADManagedDir)\AcCoreMgd.dll" Private="false" />
+    <Reference Include="AcDbMgd" HintPath="$(AutoCADManagedDir)\AcDbMgd.dll" Private="false" />
+    <Reference Include="AcMgd" HintPath="$(AutoCADManagedDir)\AcMgd.dll" Private="false" />
   </ItemGroup>
+
+  <!-- Fails the build with a clear message if a reference path is wrong, instead of a pile of "type not found" errors. -->
+  <Target Name="CheckAutoCADReferences" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="'%(Reference.HintPath)' != '' And !Exists('%(Reference.HintPath)')"
+           Text="Autodesk reference missing: %(Reference.HintPath). Install AutoCAD/Civil 3D $(AcadVersion), or pass -p:AutoCADManagedDir=... pointing at its install folder." />
+  </Target>
 
 </Project>

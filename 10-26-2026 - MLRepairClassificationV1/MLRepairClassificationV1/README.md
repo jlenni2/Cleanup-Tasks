@@ -1,6 +1,7 @@
 # MLRepair Classification V1
 
-Diagnostic-only component classifier for AutoCAD/Civil 3D 2025 and newer.
+Diagnostic-only component classifier for AutoCAD/Civil 3D 2025 and 2027.
+The same source code builds for both; each version needs its own build (see Build).
 
 ## Command
 
@@ -60,30 +61,46 @@ It does not create, erase, or modify drawing objects.
 Requirements:
 
 - Windows
-- AutoCAD or Civil 3D 2025+
-- .NET 8 SDK
-- Read access to the AutoCAD managed DLL directory
+- .NET 10 SDK (pinned to 10.0.403 in `global.json`, same as FeatureLinkV4)
+- AutoCAD or Civil 3D installed for each version you build for:
+  - **2025** must be patched to Civil 3D 2025.2.7 / AutoCAD 2025.1.4 or later
+    (the .NET 10 update). Unpatched 2025 runs .NET 8 and will not load this DLL.
+  - **2027** runs .NET 10 out of the box.
 
 From PowerShell:
 
 ```powershell
-.\build.ps1
+.\build.ps1                      # Civil 3D 2025 (default)
+.\build.ps1 -AcadVersion 2027    # Civil 3D 2027
 ```
+
+Output:
+
+| Version | DLL |
+|---|---|
+| 2025 | `bin\Release\2025\MLRepairClassificationV1.dll` |
+| 2027 | `bin\Release\2027\MLRepairClassificationV1.dll` |
+
+A 2025 build does not load in 2027 and vice versa. 2027 is a new major release
+(R26.0) and is not binary compatible with 2025/2026, so the DLL must be built
+against that version's own `AcDbMgd.dll`/`AcMgd.dll`/`AcCoreMgd.dll`.
+A 2025 build should also load in 2026 (same R25 series), but that is untested.
 
 If AutoCAD is installed in a non-default location:
 
 ```powershell
-.\build.ps1 -AutoCADManagedDir "D:\Autodesk\AutoCAD 2025"
+.\build.ps1 -AcadVersion 2025 -AutoCADManagedDir "D:\Autodesk\AutoCAD 2025"
 ```
 
 The project references `AcCoreMgd.dll`, `AcDbMgd.dll`, and `AcMgd.dll` with
 `Private=false`; Autodesk assemblies are not copied into the output.
+If a reference path is wrong, the build stops with a message naming the missing file.
 
 ## Load and test
 
 1. Build the project.
-2. Start Civil 3D 2025 or newer.
-3. Run `NETLOAD` and select `MLRepairClassificationV1.dll`.
+2. Start Civil 3D 2025 or 2027.
+3. Run `NETLOAD` and select the DLL from the matching `bin\Release\<version>` folder.
 4. Run `MLREPAIRCLASSIFY`.
 5. Select the exploded components of one intended leader.
 6. Review the command-line report and temporary colors.
