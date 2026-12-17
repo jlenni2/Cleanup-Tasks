@@ -1,0 +1,9 @@
+# Build output: generated on every build and contains machine-specific
+# paths (user name, OneDrive folder). Never commit these.
+bin/
+obj/
+
+# Visual Studio / VS Code per-user files
+.vs/
+*.user
+*.suo
